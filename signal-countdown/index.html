@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Signal Countdown</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:"Doto";src:url(fonts/doto.woff2) format("woff2");font-weight:100 900;font-display:block}
+@font-face{font-family:"Space Mono";src:url(fonts/spacemono-400.woff2) format("woff2");font-weight:400;font-display:block}
+@font-face{font-family:"Space Mono";src:url(fonts/spacemono-700.woff2) format("woff2");font-weight:700;font-display:block}
+
+:root{
+  --black:#000; --carbon-1:#111; --carbon-2:#1a1a1a; --carbon-3:#262626; --carbon-4:#333;
+  --grey-5:#5c5c5c; --grey-6:#8c8c8c; --grey-7:#b8b8b8; --white:#fff; --red:#d71921;
+  --u:calc(100vw / 120);              /* 1920px wide -> 16px */
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--black);cursor:none;user-select:none}
+body{
+  display:grid;place-items:center;color:var(--white);
+  font-family:"Space Mono",ui-monospace,monospace;
+}
+/* 12px dot grid, masked toward the edges */
+body::before{
+  content:"";position:fixed;inset:0;opacity:.6;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='.9' fill='%23333'/%3E%3C/svg%3E");
+  background-size:calc(var(--u)*.75) calc(var(--u)*.75);
+}
+
+.widget{
+  position:relative;width:calc(var(--u)*92);padding:calc(var(--u)*3.5) calc(var(--u)*4) calc(var(--u)*3.25);
+  background:var(--carbon-1);border-radius:calc(var(--u)*1.75);
+}
+.row{display:flex;justify-content:space-between;align-items:center}
+.label{
+  font-size:calc(var(--u)*.78);letter-spacing:.08em;text-transform:uppercase;color:var(--grey-6);font-weight:400;
+}
+.label b{color:var(--white);font-weight:700}
+.status{display:flex;align-items:center;gap:calc(var(--u)*.9)}
+.led{width:calc(var(--u)*.8);height:calc(var(--u)*.8);border-radius:50%;background:var(--red);flex:none}
+
+.clock{
+  display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:end;
+  margin:calc(var(--u)*4.5) 0 calc(var(--u)*4);
+}
+.cell{display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*1.4)}
+.num{
+  font-family:"Doto",monospace;font-weight:900;font-size:calc(var(--u)*17);line-height:.8;
+  letter-spacing:0;font-variant-numeric:tabular-nums;color:var(--white);
+  font-feature-settings:"tnum";white-space:nowrap;
+}
+.sep{
+  font-family:"Doto",monospace;font-weight:900;font-size:calc(var(--u)*13);line-height:.8;color:var(--carbon-4);
+  padding:0 calc(var(--u)*1.2);align-self:start;margin-top:calc(var(--u)*1.6);
+}
+.cell .label{color:var(--grey-6)}
+
+.rule{height:1px;background:var(--carbon-3);margin-bottom:calc(var(--u)*2.2)}
+.segs{display:grid;grid-template-columns:repeat(60,1fr);gap:calc(var(--u)*.3);margin:calc(var(--u)*1.4) 0 calc(var(--u)*1.2)}
+.seg{height:calc(var(--u)*1.7);border-radius:calc(var(--u)*.15);background:var(--carbon-3)}
+.seg.on{background:var(--white)}
+.seg.hot{background:var(--red)}
+.foot .label{color:var(--grey-5)}
+.foot .label b{color:var(--grey-7)}
+
+.done .num{color:var(--red)}
+</style>
+</head>
+<body>
+<main class="widget" id="w">
+  <div class="row">
+    <div class="status"><span class="led"></span><span class="label"><b>Signal</b> / Countdown</span></div>
+    <span class="label" id="target">15 Dec 2026 &middot; 15:00</span>
+  </div>
+
+  <div class="clock">
+    <div class="cell"><div class="num" id="d">00</div><span class="label">Days</span></div>
+    <div class="sep">:</div>
+    <div class="cell"><div class="num" id="h">00</div><span class="label">Hours</span></div>
+    <div class="sep">:</div>
+    <div class="cell"><div class="num" id="m">00</div><span class="label">Minutes</span></div>
+  </div>
+
+  <div class="rule"></div>
+  <div class="row foot"><span class="label" id="pctl">Elapsed <b>00%</b></span><span class="label" id="pctr">Remaining <b>0</b> min</span></div>
+  <div class="segs" id="segs"></div>
+  <div class="row foot"><span class="label" id="from">01 Jan 2026</span><span class="label" id="to">15 Dec 2026</span></div>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  // Local time. Override for testing: index.html?t=2026-12-15T15:00&s=2026-01-01
+  var q = new URLSearchParams(location.search);
+  var TARGET = q.get("t") ? new Date(q.get("t")) : new Date(2026, 11, 15, 15, 0, 0);
+  var START  = q.get("s") ? new Date(q.get("s")) : new Date(2026, 0, 1, 0, 0, 0);
+  var NOW_OVERRIDE = q.get("now") ? new Date(q.get("now")).getTime() : null;
+  var N = 60, MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  function $(id){return document.getElementById(id)}
+  function p2(n){return n<10?"0"+n:""+n}
+  function fmt(d){return p2(d.getDate())+" "+MON[d.getMonth()]+" "+d.getFullYear()}
+
+  var segsEl=$("segs"), segs=[];
+  for(var i=0;i<N;i++){var s=document.createElement("i");s.className="seg";segsEl.appendChild(s);segs.push(s)}
+  $("target").textContent = fmt(TARGET)+" · "+p2(TARGET.getHours())+":"+p2(TARGET.getMinutes());
+  $("from").textContent = fmt(START); $("to").textContent = fmt(TARGET);
+
+  var last = -1, lastOn = -1;
+  function render(){
+    var now = NOW_OVERRIDE!==null ? NOW_OVERRIDE : Date.now();
+    var ms = Math.max(0, TARGET - now);
+    var mins = Math.floor(ms/60000);               // whole minutes remaining (no seconds shown)
+    if(mins !== last){
+      last = mins;
+      var d = Math.floor(mins/1440), h = Math.floor(mins%1440/60), m = mins%60;
+      $("d").textContent = p2(d); $("h").textContent = p2(h); $("m").textContent = p2(m);
+      $("pctr").innerHTML = ms===0 ? "<b>It’s time</b>" : "Remaining <b>"+mins.toLocaleString("en-US")+"</b> min";
+      $("w").classList.toggle("done", ms===0);
+    }
+    var total = TARGET - START, frac = total>0 ? Math.min(1, Math.max(0,(now-START)/total)) : 1;
+    $("pctl").innerHTML = "Elapsed <b>"+p2(Math.floor(frac*100))+"%</b>";
+    var on = Math.floor(frac*N);
+    if(on !== lastOn){
+      lastOn = on;
+      for(var i=0;i<N;i++) segs[i].className = "seg" + (i<on ? (i===on-1 ? " hot" : " on") : "");
+    }
+    schedule();
+  }
+  var timer;
+  function schedule(){
+    clearTimeout(timer);
+    if(NOW_OVERRIDE!==null) return;
+    timer = setTimeout(render, 60000 - (Date.now() % 60000) + 300);   // next minute boundary
+  }
+  document.addEventListener("visibilitychange", function(){ if(!document.hidden) render(); });
+  window.addEventListener("focus", render);
+  render();
+})();
+</script>
+</body>
+</html>

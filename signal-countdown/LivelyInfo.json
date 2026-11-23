@@ -1,0 +1,11 @@
+{
+  "AppVersion": "2.0.0.0",
+  "Title": "Signal Countdown",
+  "Thumbnail": "thumbnail.png",
+  "Preview": "thumbnail.png",
+  "Desc": "Minimal dot-matrix countdown to 15 Dec 2026, 15:00. Updates once per minute.",
+  "Author": "local",
+  "License": "",
+  "Type": 1,
+  "FileName": "index.html"
+}
