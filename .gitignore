@@ -1,2 +1,5 @@
 .claude/
 *.obj
+*.obj
+*.res
+__pycache__/
