@@ -1,5 +1,6 @@
 .claude/
-*.obj
+*.exe
 *.obj
 *.res
+*.pdb
 __pycache__/

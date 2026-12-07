@@ -2,15 +2,16 @@
 1 ICON "app.ico"
 1 24 "app.manifest"
 1 VERSIONINFO
-FILEVERSION 1,0,0,0
-PRODUCTVERSION 1,0,0,0
+FILEVERSION 0,1,0,0
+PRODUCTVERSION 0,1,0,0
 FILEOS 0x4
 FILETYPE 0x1
 {
   BLOCK "StringFileInfo" { BLOCK "040904B0" {
     VALUE "FileDescription", "Signal Countdown"
     VALUE "ProductName", "Signal Countdown"
-    VALUE "FileVersion", "1.0.0.0"
+    VALUE "FileVersion", "0.1.0.0"
+    VALUE "ProductVersion", "0.1.0.0"
     VALUE "OriginalFilename", "SignalCountdown.exe"
   } }
   BLOCK "VarFileInfo" { VALUE "Translation", 0x409, 1200 }
